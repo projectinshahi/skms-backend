@@ -267,17 +267,17 @@ const server = require('./server').listen(0, async () => {
     const [planStatus, live] = await call('/api/plans/live');
     assert.equal(planStatus, 200);
     assert.equal(live.source, 'db');
-    assert.deepEqual(gpOf(live.plans).map(c => [c.planId, c.price]), [[14, 61], [15, 85], [16, 150]], 'GP prices come from the database rows');
+    assert.deepEqual(gpOf(live.plans).map(c => [c.planId, c.price]), [[14, 61], [15, 85], [16, 150], [29, 280]], 'GP prices come from the database rows');
     assert.ok(!live.plans.some(g => g.cards.some(c => c.planId === 6)), 'the app-only Specialist offer plan stays off the website');
 
     // withAppPlans: legacy copy, switched-off rows, unnamed cards, database down
     const rows = gpOf(DEFAULTS.plans).map(c => ({ id: c.planId, courseId: 22, title: c.name, price: c.price + 1, durationDays: c.durationDays, durationLabel: null, features: [], entitlements: ['mcq', 'mock'], isActive: c.planId !== 16 }));
     const merged = withAppPlans(DEFAULTS.plans, rows);
-    assert.deepEqual(gpOf(merged).map(c => [c.name, c.price, c.duration]), [['Plan A', 56, '30 days access'], ['Plan B', 86, '45 days access']], 'switched-off row 16 is dropped');
+    assert.deepEqual(gpOf(merged).map(c => [c.name, c.price, c.duration]), [['Plan A', 56, '30 days access'], ['Plan B', 86, '45 days access'], ['Plan D', 281, '90 days access']], 'switched-off row 16 is dropped');
     assert.deepEqual(gpOf(merged)[0].features, ['MCQ Bank', 'Mock Test'], 'entitlement keys read as feature labels');
     assert.deepEqual(withAppPlans(DEFAULTS.plans, null), DEFAULTS.plans.map(g => ({ ...g })), 'database never reached: the saved cards stand in');
     const legacy = DEFAULTS.plans.map(g => g.id === 'gp' ? { ...g, cards: [{ name: 'Plans A', price: 75 }, { name: 'Plans D', price: 280 }] } : g);
-    assert.deepEqual(gpOf(withAppPlans(legacy, null)).map(c => c.price), [55, 85, 150], 'a legacy CMS copy (no planIds) never sells — the defaults stand in');
+    assert.deepEqual(gpOf(withAppPlans(legacy, null)).map(c => c.price), [55, 85, 150, 280], 'a legacy CMS copy (no planIds) never sells — the defaults stand in');
 
     // bulk-sync: admin only, validated up front, all-or-nothing, instant on the site, entitlements untouched
     const sync = (groups, headers = auth, q = '') => call('/api/admin/plans/bulk-sync' + q, { body: json(groups), headers }, 'PUT');
@@ -289,7 +289,7 @@ const server = require('./server').listen(0, async () => {
     // a plan moved to the wrong course fails inside the transaction: the valid price change before it must not stick
     const [st409] = await sync(edit(g => { gpOf(g)[0].price = 999; g.find(x => x.id === 'specialist').courseId = 21; }));
     assert.equal(st409, 409);
-    assert.deepEqual(gpOf((await call('/api/plans/live'))[1].plans).map(c => c.price), [61, 85, 150], 'rolled back: nothing changed');
+    assert.deepEqual(gpOf((await call('/api/plans/live'))[1].plans).map(c => c.price), [61, 85, 150, 280], 'rolled back: nothing changed');
     // dry run: reports, changes nothing
     const [, dry] = await sync(edit(g => { gpOf(g)[1].price = 95; }), auth, '?dryRun=1');
     assert.equal(dry.dryRun, true);
@@ -298,13 +298,13 @@ const server = require('./server').listen(0, async () => {
     const [okStatus, saved] = await sync(edit(g => {
       gpOf(g)[1].price = 95;
       gpOf(g).splice(2, 1);
-      gpOf(g).push({ name: 'Plan D', price: 250, durationDays: 90, duration: '3 months access', tone: 'grey', features: ['Everything'] });
+      gpOf(g).push({ name: 'Plan E', price: 250, durationDays: 90, duration: '3 months access', tone: 'grey', features: ['Everything'] });
     }));
     assert.equal(okStatus, 200);
     assert.deepEqual(saved.retired, [16], 'Plan C is switched off, not deleted');
     const after = gpOf((await call('/api/plans/live'))[1].plans);   // no wait: the cache was dropped on save
-    assert.deepEqual(after.map(c => [c.name, c.price]), [['Plan A', 61], ['Plan B', 95], ['Plan D', 250]]);
-    assert.ok(after[2].planId > 16, 'the new plan got a database id');
+    assert.deepEqual(after.map(c => [c.name, c.price]), [['Plan A', 61], ['Plan B', 95], ['Plan D', 280], ['Plan E', 250]]);
+    assert.ok(after[3].planId > 29, 'the new plan got a database id');
     const store = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(store.appPlans.find(p => p.id === 16).isActive, false);
     assert.deepEqual(store.appPlans.find(p => p.id === 14).entitlements, ['mock'], 'entitlements are never written');

@@ -35,15 +35,16 @@ const DEFAULTS = {
       { planId: 14, name: 'Plan A', price: 55, durationDays: 30, duration: '30 days access', tone: 'grey', features: ['Mock Test', 'Rapid Recalls'] },
       { planId: 15, name: 'Plan B', price: 85, durationDays: 45, duration: '45 days access', tone: 'blue', features: ['MCQ Bank', 'Mock Test', 'Rapid Recalls'] },
       { planId: 16, name: 'Plan C', price: 150, durationDays: 45, duration: '45 days access', tone: 'pink', features: ['MCQ Bank', 'Mock Test', 'Rapid Recalls', 'Video Lectures'] },
+      { planId: 29, name: 'Plan D', price: 280, durationDays: 90, duration: '3 months access', tone: 'blue', features: ['MCQ Bank', 'Mock Test', 'Rapid Recalls', 'Video Lectures', 'Live Class'] },
     ] },
     { id: 'specialist', label: 'Specialist License Exam', courseId: 19, tone: 'blue', cards: [
       { planId: 23, name: 'Plan A', price: 100, durationDays: 45, duration: '45 days access', tone: 'grey', features: ['MCQ Bank', 'Mock Test'] },
-      { planId: 24, name: 'Plan B', price: 199, durationDays: 45, duration: '45 days access', tone: 'blue', features: ['MCQ Bank', 'Mock Test', 'Video Lectures'] },
+      { planId: 24, name: 'Plan B', price: 200, durationDays: 45, duration: '45 days access', tone: 'blue', features: ['MCQ Bank', 'Mock Test', 'Video Lectures'] },
     ] },
     { id: 'ai', label: 'AI Live Patient', courseId: 20, badge: 'Subscription', flag: '★ Early Bird Available', early: 'Early Bird 30% off', cards: [
       { planId: 25, price: 119, durationDays: 90, duration: '3 months', tone: 'grey',
         note: 'Full AI Live Patient access for 3 months — unlimited clinical scenarios, patient–doctor video learning, and interactive case sessions.' },
-      { planId: 26, price: 149, durationDays: 180, duration: '6 months', dark: true, flag: '★ Early Bird 30% off', sub: 'Save 30% — limited time',
+      { planId: 26, price: 149, durationDays: 180, duration: '6 months', dark: true, flag: '★ Early Bird 30% off', sub: 'Early Bird 30% off — $104.30',
         note: 'Full AI Live Patient access for 6 months — unlimited clinical scenarios, patient–doctor video learning, and interactive case sessions.' },
       { planId: 27, price: 199, durationDays: 365, duration: '12 months', tone: 'blue',
         note: 'Full AI Live Patient access for 12 months — unlimited clinical scenarios, patient–doctor video learning, and interactive case sessions.' },
