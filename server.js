@@ -467,20 +467,34 @@ app.get('/api/config', (req, res) => res.json({ googleClientId: GOOGLE_CLIENT_ID
 app.get('/api/auth/google/client-id', (req, res) => res.json({ googleClientId: GOOGLE_CLIENT_ID }));
 
 // Razorpay webhook needs the raw body for its signature, so it's registered before express.json()
-// (both paths: /api/payments/webhook is the URL already registered in the Razorpay dashboard)
-app.post(['/api/checkout/razorpay/webhook', '/api/payments/webhook'], express.raw({ type: 'application/json' }), async (req, res) => {
+// (all paths: /api/webhooks/razorpay is the one to register; the older two stay for dashboards already pointing at them)
+// Every event is idempotent, so Razorpay's retries and out-of-order delivery are safe. A DB error answers 500 on purpose:
+// Razorpay retries it, instead of a 200 that would drop the payment.
+app.post(['/api/webhooks/razorpay', '/api/checkout/razorpay/webhook', '/api/payments/webhook'], express.raw({ type: '*/*' }), async (req, res) => {
   const secret = env.RAZORPAY_WEBHOOK_SECRET, sig = req.get('x-razorpay-signature');
+  if (!secret) console.error('[webhook] RAZORPAY_WEBHOOK_SECRET not set — every Razorpay webhook is being rejected');
   if (!secret || !sig || !Buffer.isBuffer(req.body) || !same(sig, hmac(secret, req.body))) {
     return res.status(400).json({ error: 'Invalid signature' });
   }
-  const event = JSON.parse(req.body);
-  const payment = event.payload?.payment?.entity;
+  let event;
+  try { event = JSON.parse(req.body); } catch { return res.status(400).json({ error: 'Invalid JSON' }); }
+  const payment = event.payload?.payment?.entity, refund = event.payload?.refund?.entity;
   const orderId = payment?.order_id || event.payload?.order?.entity?.id;
   const e = orderId && await db.getEnrollment(orderId);
-  if (e && ['payment.captured', 'order.paid'].includes(event.event)) {
+  const refunded = e?.status === 'Refunded';   // a late capture/failed event never undoes a full refund
+  if (!e) {
+    if (orderId) console.warn(`[webhook] ${event.event}: no enrollment for ${orderId}`);
+  } else if (['payment.captured', 'order.paid'].includes(event.event) && !refunded) {
+    // syncAppAccess grants app access once (it skips when appSync is already recorded)
     await db.putEnrollment(await syncAppAccess({ ...e, status: 'Success', paymentId: payment?.id || e.paymentId }));
-  } else if (e && event.event === 'payment.failed' && e.status !== 'Success') {
-    await db.putEnrollment({ ...e, status: 'Failed' });
+  } else if (event.event === 'payment.failed' && !['Success', 'Refunded'].includes(e.status)) {
+    await db.putEnrollment({ ...e, status: 'Failed', failReason: payment?.error_description || undefined });
+  } else if (event.event === 'refund.processed' && refund) {
+    // amount_refunded is cumulative on the payment, so a replayed or partial refund lands on the right total
+    const total = Math.max(payment?.amount_refunded || 0, refund.amount || 0);
+    const full = payment?.amount ? total >= payment.amount : true;
+    // ponytail: app access is NOT revoked on refund (deactivate the subscriptions row by hand) — automate if refunds become routine
+    await db.putEnrollment({ ...e, status: full ? 'Refunded' : e.status, refundId: refund.id, refundedAmount: total / 100, refundedAt: new Date().toISOString() });
   }
   res.json({ ok: true });
 });

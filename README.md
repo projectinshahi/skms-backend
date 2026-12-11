@@ -18,7 +18,7 @@ Without Razorpay keys, checkout is simulated. Without `RESEND_API_KEY`, the logi
 
 New → Blueprint → pick this repo. `render.yaml` creates the web service and prompts for the secrets. Set `CLIENT_URL` and `ADMIN_URL` to the two Vercel domains; without them, browsers can't call the API (CORS). Health check: `GET /api/health`.
 
-Razorpay webhook URL: `https://<service>.onrender.com/api/checkout/razorpay/webhook` (the older `/api/payments/webhook` keeps working).
+Razorpay webhook URL: `https://<service>.onrender.com/api/webhooks/razorpay` (events: payment.captured, order.paid, payment.failed, refund.processed; the older `/api/checkout/razorpay/webhook` and `/api/payments/webhook` keep working).
 
 ## Endpoints
 
@@ -28,7 +28,7 @@ Razorpay webhook URL: `https://<service>.onrender.com/api/checkout/razorpay/webh
 | Reviews | `GET /api/reviews`, `POST /api/reviews` (visitor submission); admin: `GET/PUT/POST /api/admin/reviews`, `DELETE /api/admin/reviews/:index`, `GET /api/admin/review-inbox`, `POST /api/admin/review-inbox/:id/approve`, `DELETE /api/admin/review-inbox/:id` |
 | Enquiries | `POST /api/enquiries/job`, `POST /api/enquiries/guidance` (visitor forms); admin: `GET /api/admin/enquiries/job`, `GET /api/admin/enquiries/guidance` |
 | Plans | `GET /api/plans/live`, `PUT /api/admin/plans/bulk-sync` (admin, one transaction, `?dryRun=1`) |
-| Checkout | `POST /api/checkout/razorpay` (student), `POST /api/checkout/razorpay/verify`, `POST /api/checkout/razorpay/webhook`; `GET /api/account` (student profile and successful plans); `GET /api/enrollments` (admin) |
+| Checkout | `POST /api/checkout/razorpay` (student), `POST /api/checkout/razorpay/verify`, `POST /api/webhooks/razorpay`; `GET /api/account` (student profile and successful plans); `GET /api/enrollments` (admin) |
 | Auth | `POST /api/admin/login`, `POST /api/auth/otp`, `POST /api/auth/verify`, `POST /api/auth/google`, `GET /api/config` |
 
 Admin routes need `Authorization: Bearer <token>` from `/api/admin/login` (12-hour, HMAC-signed).

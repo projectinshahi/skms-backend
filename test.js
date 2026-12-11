@@ -260,6 +260,15 @@ const server = require('./server').listen(0, async () => {
     assert.equal((await call('/api/payments/webhook', { body: event, headers: { 'X-Razorpay-Signature': sig } }))[0], 200);
     assert.equal((await call('/api/enrollments', { headers: auth }))[1][0].status, 'Success');
 
+    // /api/webhooks/razorpay: full refund marks Refunded; a late payment.captured never undoes it
+    const hook = async body => (await call('/api/webhooks/razorpay', { body, headers: { 'X-Razorpay-Signature': crypto.createHmac('sha256', 'whsec').update(body).digest('hex') } }))[0];
+    assert.equal(await hook(json({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_1', payment_id: 'pay_1', amount: 8500 } }, payment: { entity: { id: 'pay_1', order_id: 'order_T1', amount: 8500, amount_refunded: 8500 } } } })), 200);
+    assert.equal(await hook(json({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_1', order_id: 'order_T1' } } } })), 200);
+    const [refunded] = (await call('/api/enrollments', { headers: auth }))[1];
+    assert.equal(refunded.status, 'Refunded');
+    assert.equal(refunded.refundId, 'rfnd_1');
+    assert.equal(await hook('not json'), 400);
+
     const { DEFAULTS, withAppPlans } = require('./content.js');
     const gpOf = plans => plans.find(g => g.id === 'gp').cards;
 
